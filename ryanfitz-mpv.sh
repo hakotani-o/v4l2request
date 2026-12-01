@@ -1,0 +1,95 @@
+#!/bin/bash
+set -eE
+set -x
+
+# コンテナの初期設定（root権限で実行）
+pacman-key --init
+cp -a keyrings /usr/share/pacman 2>/dev/null || true
+pacman-key --populate archlinuxarm
+pacman -Syyu --noconfirm
+
+# 必要なパッケージのインストール
+pacman -S --noconfirm --need sudo pacman-contrib wget base-devel git libjpeg-turbo jack2 ladspa libxkbcommon-x11 qt6-base
+
+# ビルド用一般ユーザー「builder」の作成とsudo権限付与
+useradd -m -G wheel builder
+#usermod -G git builder
+mkdir -p /etc/sudoers.d
+echo "builder ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+chmod 0440 /etc/sudoers.d/builder
+
+
+# 💡【ここを追加】/etc/gitconfig の権限エラーを根本解決する
+# もしファイルがなければ空で作成し、すべてのユーザーが読み込める権限（644）を与えます
+touch /etc/gitconfig
+chmod 644 /etc/gitconfig
+# /etc自体のパーミッションも、一般ユーザーが読み込める状態（755）か確認・修正
+chmod 755 /etc
+
+
+# 作業ディレクトリを /home/builder 内に作成し、所有権を builder に変更
+#mkdir -p /home/builder/kernel-org
+chown -R builder:builder /home/builder
+
+#yes|pacman -U --noconfirm /ffmpeg-*aarch64.pkg.tar* --overwrite "*"
+yes|pacman -U /ffmpeg-*aarch64.pkg.tar* --overwrite "*"
+# === ここから一般ユーザー「builder」として実行 ===
+sudo -u builder bash  << 'EOF'
+set -eE
+set -x
+
+cd /home/builder/
+
+# Gitの初期化とSparse Checkout設定
+git init
+git config core.sparseCheckout true
+git branch -m main
+git remote add origin https://github.com/iuncuim/manjaro-h616.git
+echo "mpv-v4l2request/*" >> .git/info/sparse-checkout
+
+# 必要なフォルダだけをプル
+git pull origin main
+
+cd mpv-v4l2request
+echo "------------- mpv-v4l2-request ------------------"
+ls -la
+echo "---------------------------------------------------"
+sudo cp /PKGBUILD .
+sudo chown builder:builder PKGBUILD
+
+sed -i "/'libjpeg'/d" PKGBUILD
+sed -i "/'ffmpeg'/d" PKGBUILD
+# パッケージ名変更と競合設定の削除
+sed -i 's/^pkgname=mpv/pkgname=mpv-ryanfitz/' PKGBUILD
+sed -i '/^provides=(/d; /^conflicts=(/d' PKGBUILD
+
+# pkg-config のパス追加と prefix / rpath の挿入
+sed -i 's|arch-meson mpv build \\|export PKG_CONFIG_PATH="/opt/v4l2player/lib/pkgconfig"\n  arch-meson mpv build \\\n    --prefix="/opt/v4l2player" \\\n    --auto-features="auto" \\\n    -Dc_link_args="-Wl,-rpath,/opt/v4l2player/lib" \\\n    -Dcpp_link_args="-Wl,-rpath,/opt/v4l2player/lib" \\|' PKGBUILD
+
+# package() 内の /usr パスを /opt/v4l2player に置換
+sed -i 's|\${pkgdir}/usr|\${pkgdir}/opt/v4l2player|g' PKGBUILD
+
+sed -i 's|https://github.com/philipl/mpv.git#branch=v4l2request|https://github.com/ryanfitz/mpv-rockchip.git#branch=rk3588-nv15-gpu-next|' PKGBUILD
+
+sed -i "s/-Dvapoursynth='enabled'/-Dvapoursynth='disabled'/" PKGBUILD
+sed -i 's| mpv/DOCS| mpv-rockchip/DOCS|g; s| mpv/TOOLS| mpv-rockchip/TOOLS|g' PKGBUILD
+sed -i 's|install -D -m644 mpv.*/DOCS|install -d "${pkgdir}/opt/v4l2player/share/doc/mpv"\n    install -m644 mpv-rockchip/DOCS|' PKGBUILD
+sed -i 's|mpv/TOOLS|mpv-rockchip/TOOLS|g' PKGBUILD
+
+
+
+# チェックサムの再更新
+updpkgsums
+
+# mpv-v4l2request のビルド（--noconfirm で依存関係の自動インストールを許可）
+MAKEFLAGS="-j$(nproc)" makepkg -sri --noconfirm 2>&1|tee ~/arch-build-log.txt
+
+EOF
+# === 一般ユーザーでの実行ここまで ===
+
+# 出来上がったパッケージをコンテナのルート「/」に配置
+cp /home/builder/mpv-v4l2request/mpv-ryanfitz-[0-9]*-aarch64.pkg.tar.* /
+
+# ビルドログを root 権限で / に退避（base_kernel.sh が回収できるようにする）
+cp /home/builder/*.txt / 2>/dev/null || true
+
