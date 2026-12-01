@@ -25,6 +25,8 @@ jobs:
           chmod +x *.sh
           ./pkg_ffmpeg.sh
           ./pkg_mpv.sh
+          ./pkg_ffmpeg-ryanfitz.sh 
+          ./pkg_mpv-ryanfitz.sh
           sudo ./build_deb_pkg.sh arm64
             echo "============================"
             ls -l
