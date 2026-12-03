@@ -79,7 +79,7 @@ git fakeroot libssl-dev libelf-dev libgnutls28-dev
 	systemd-nspawn -D $1 --resolv-conf=replace-host -E DEBIAN_FRONTEND=noninteractive --as-pid2 /ffmpeg_ubuntu.sh
 cp $1/*.deb  .
 
-#if [ $mem_size -gt 13 ]; then
-#	umount $chroot_dir
-#	sleep 2
-#fi
+if [ $mem_size -gt 13 ]; then
+	umount $chroot_dir
+	sleep 2
+fi
