@@ -26,6 +26,7 @@ if [ $mem_size -gt 13 ]; then
 fi
 sudo pacstrap ./base_camp base sudo arch-install-scripts archlinux-keyring
 sudo cp ryanfitz-ffmpeg.sh ./base_camp
+sudo cp ffmpeg-vulkan.patch ./base_camp
 sudo cp PKGBUILD-ffmpeg ./base_camp/PKGBUILD
 sudo cp -a etc keyrings ./base_camp
 sudo mkdir -p ./base_camp/MY-rockchip

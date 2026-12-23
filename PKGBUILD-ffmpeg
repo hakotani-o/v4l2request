@@ -134,6 +134,7 @@ prepare() {
 
   # https://crbug.com/1251779
   git apply -3 ../0001-Add-av_stream_get_first_dts-for-Chromium.patch
+  patch -p1 -i /ffmpeg-vulkan.patch
 }
 
 build() {
