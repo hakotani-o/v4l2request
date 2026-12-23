@@ -76,6 +76,7 @@ git fakeroot libssl-dev libelf-dev libgnutls28-dev
 
 
 	cp ffmpeg_ubuntu.sh $1 && chmod +x $1/ffmpeg_ubuntu.sh
+	cp ffmpeg-vulkan.patch $1
 	systemd-nspawn -D $1 --resolv-conf=replace-host -E DEBIAN_FRONTEND=noninteractive --as-pid2 /ffmpeg_ubuntu.sh
 cp $1/*.deb  .
 
