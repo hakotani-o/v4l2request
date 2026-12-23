@@ -35,7 +35,7 @@ sudo apt install -y \
   python3-glad libssl-dev
 
 cd ffmpeg-v4l2request
-
+patch -p1 -i /ffmpeg-vulkan.patch
 sudo mkdir -p /opt/v4l2player
 sudo chown -R "$USER":"$USER" /opt/v4l2player
 
